@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f5fd6">
+<title>NFC 批量重写</title>
+<style>
+:root{--bg:#f5f7fa;--surface:#fff;--text:#1d2939;--muted:#667085;--line:#e1e6ee;--primary:#1f5fd6;--ok:#16834d;--okbg:#e8f6ee;--warn:#b54708;--warnbg:#fff4e5;--bad:#b42318;--badbg:#fdecec}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{overscroll-behavior-y:none}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 14px}
+.top{display:flex;align-items:center;gap:10px}
+.titles{flex:1;min-width:0}
+h1{font-size:18px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#subheading{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.progress{font-size:13px;color:var(--muted);text-align:right}.progress b{color:var(--text);font-size:18px}
+main{padding:12px 14px 110px;max-width:640px;margin:0 auto}
+button{font:inherit;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:10px;padding:0 14px;height:44px;cursor:pointer}
+button.primary{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
+button.danger{color:var(--bad);border-color:#f3c8c8}
+button.small{height:34px;padding:0 11px;font-size:14px;border-radius:8px}
+.icon{width:38px;height:38px;padding:0;border-radius:10px;font-size:18px;line-height:1;flex:none}
+button:disabled{opacity:.45}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:12px}
+.card h2{font-size:16px;margin:0 0 12px}
+label.field{display:block;font-size:14px;color:var(--muted);margin-bottom:12px}
+label.field input{display:block;width:100%;height:46px;margin-top:4px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:17px;color:var(--text)}
+.stage{text-align:center;transition:background .25s}
+.stage.ok{background:var(--okbg)}.stage.warn{background:var(--warnbg)}.stage.bad{background:var(--badbg)}
+.phase{display:inline-block;font-size:14px;font-weight:700;padding:4px 12px;border-radius:99px;background:#f3efff;color:#6941c6}
+.phase.write{background:#e8efff;color:var(--primary)}
+.big{font-size:22px;font-weight:700;margin:8px 0 2px}
+.hint{color:var(--muted);font-size:14px}
+.dots{display:grid;grid-template-columns:repeat(var(--cols,10),minmax(0,30px));justify-content:center;gap:5px;margin:12px 0 4px}
+.dots span{aspect-ratio:1;border-radius:50%;background:#e9edf3;font-size:12px;color:var(--muted);font-weight:600;display:flex;align-items:center;justify-content:center}
+.dots span.q{background:#e6dcff;color:#6941c6}.dots span.w{background:var(--okbg);color:var(--ok)}
+.dots span.s{background:var(--warnbg);color:var(--warn)}.dots span.cur{outline:2px solid var(--primary);outline-offset:1px}
+video{width:100%;max-height:44vh;object-fit:cover;border-radius:12px;background:#000;margin-top:12px}
+.camtools{display:flex;gap:8px;margin-top:8px}.camtools button{flex:1}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.actions button{height:46px;padding:0 8px;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notice{font-size:14px;color:var(--bad);background:var(--badbg);border-radius:10px;padding:10px 12px;margin-top:12px;text-align:left}
+footer{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px}
+footer button{flex:1;font-size:15px;padding:0 8px}footer #export{flex:1.6}
+dialog{border:0;border-radius:14px;padding:18px;width:min(440px,calc(100vw - 32px))}
+dialog h3{margin:0 0 10px}dialog p{margin:0 0 10px;color:var(--muted);font-size:15px}
+dialog input{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px}
+dialog .btns{display:flex;gap:8px;margin-top:14px}dialog .btns button{flex:1}
+.pick{margin-bottom:12px}.pick>span{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{height:38px;padding:0 12px;font-size:15px;border-radius:99px}
+.chips button.on{border:2px solid var(--primary);color:var(--primary);font-weight:700;background:#eef3ff}
+.picked{margin:4px 0 14px;font-size:15px;color:var(--muted)}.picked b{color:var(--text);font-size:17px}
+.chip{display:inline-block;height:32px;padding:0 14px;font-size:14px;border-radius:99px;margin-top:8px;color:var(--primary);border-color:#cddcff;background:#f5f8ff}
+.done-group{padding:10px 0;border-bottom:1px solid var(--line)}.done-group:last-child{border-bottom:0}
+.done-head{display:flex;align-items:baseline;gap:10px}.done-head span{font-size:12px;color:var(--muted)}
+ol.codes{margin:6px 0 0;padding-left:34px;font:13px/1.7 ui-monospace,Consolas,monospace;color:#344054}
+ol.codes em{font:12px system-ui,sans-serif;color:var(--warn);font-style:normal}
+ol.codes small{font:12px system-ui,sans-serif;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="titles"><h1 id="heading">NFC 批量重写</h1><small id="subheading"></small></div>
+    <div class="progress" id="progressText"></div>
+    <button class="icon" id="reset" title="清空当前内容，重新开始" hidden>⟲</button>
+  </div>
+</header>
+<main>
+  <!-- 开始：选载体 -->
+  <section class="card" id="setup">
+    <h2>开始一种载体的重写</h2>
+    <div class="pick"><span>平台</span><div class="chips" id="pickPlatform"></div></div>
+    <div class="pick"><span>语言</span><div class="chips" id="pickLanguage"></div></div>
+    <div class="pick"><span>载体</span><div class="chips" id="pickCarrier"></div></div>
+    <p class="picked" id="picked"></p>
+    <label class="field">默认每组张数（扫描时每组可单独改）<input id="groupSize" type="number" inputmode="numeric" min="1" value="10"></label>
+    <button class="primary" id="begin" style="width:100%">开始</button>
+  </section>
+
+  <!-- 扫二维码 / 写 NFC -->
+  <section class="card stage" id="stage" hidden>
+    <span class="phase" id="phase"></span>
+    <div class="big" id="title"></div>
+    <div class="hint" id="hint"></div>
+    <div class="dots" id="dots"></div>
+    <button class="chip" id="groupChip" hidden></button>
+    <video id="video" playsinline muted hidden></video>
+    <div class="camtools" id="camtools" hidden><button class="small" id="torch">手电筒</button><button class="small" id="restartCam">重开相机</button></div>
+    <div class="actions" id="stageActions"></div>
+    <button class="primary" id="startNfc" style="width:100%;margin-top:12px" hidden>打开 NFC，开始写入</button>
+    <div class="notice" id="notice" hidden></div>
+  </section>
+
+  <section class="card" id="doneCard" hidden><h2>已写好（最新在上）</h2><div id="doneList"></div></section>
+</main>
+<footer id="footer" hidden><button id="undo">撤销上一组记录</button><button class="primary" id="export">导出记录</button><button id="finish">换载体</button></footer>
+
+<dialog id="askDialog"><h3 id="askTitle"></h3><p id="askText"></p><input id="askInput" hidden><div class="btns"><button id="askCancel">取消</button><button class="danger" id="askAlt" hidden></button><button class="primary" id="askOk">确定</button></div></dialog>
+
+<script>
+// NFC 批量重写：卡里写错了链接、二维码是对的时，一组一组修。
+// 先用相机按顺序扫这一组的二维码，再按同样顺序一张张贴卡，把对应的二维码链接写进 NFC。
+// 只改卡里的内容，不连运营台、不上传任何数据；进度存在本机（localStorage），刷新后接着来。
+const KEY = "nfc-rewrite-v1";
+const PREFIX = "https://review.hotlabel.co/PublicBinding/Bind?code=";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_ANY = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const $ = id => document.getElementById(id);
+// 平台、语言、载体与质检网页一致
+const PLATFORMS = ["Google", "Instagram", "Facebook", "TikTok", "YouTube"];
+const LANGUAGES = ["英文", "德文"];
+const CARRIERS = ["黑卡", "白卡", "彩卡", "黑立牌", "白立牌", "共享黑立牌", "共享白立牌"];
+const carrierLabel = (platform, language, carrier) =>
+  `${platform === "Google" ? "" : platform + " "}${language === "德文" ? "德" : "英"}-${carrier}`;
+let pick = { platform: "Google", language: "英文", carrier: "黑卡" };
+
+// current.links：本组按顺序扫到的二维码链接；current.writes[i]：第 i 张的写入结果
+// （{serial, old, time} 写好；{skipped, time} 跳过；undefined 还没写）
+const fresh = () => ({ session: null, groups: [], current: { links: [], writes: [] }, phase: "qr", exportedCount: 0 });
+let state = fresh();
+let reader = null, stream = null, detector = null, scanning = false, wake = null, torchOn = false;
+let lastQr = "", lastQrAt = 0;
+// busy：正在写一张，期间的读卡事件不处理；lastSerial：刚写好的那张卡，写完后手机可能再读到它，不提示
+// suspect：读不到芯片序号且内容像上一张，等用户确认；forceNext：用户已确认下一次照写
+let busy = false, lastSerial = "", suspect = false, forceNext = false;
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+  if (saved && saved.session) state = { ...fresh(), ...saved };
+} catch {}
+const save = () => {
+  try { localStorage.setItem(KEY, JSON.stringify(state)) }
+  catch (error) { showNotice("本机存储失败：" + error.message + "。请尽快导出") }
+};
+try { navigator.storage?.persist?.() } catch {}
+
+const codeOf = link => {
+  const text = String(link || "").trim();
+  return text.startsWith(PREFIX) && UUID.test(text.slice(PREFIX.length)) ? text.slice(PREFIX.length).toLowerCase() : "";
+};
+const shortLink = link => {
+  const code = codeOf(link);
+  return code ? `${code.slice(0, 8)}…${code.slice(-4)}` : (String(link || "").slice(0, 28) || "（空）");
+};
+const now = () => new Date().toLocaleString("zh-CN", { hour12: false });
+const written = () => state.groups.reduce((n, group) => n + group.items.filter(item => !item.skipped).length, 0);
+const groupTarget = () => state.current.size || state.session.groupSize;
+const nextIndex = () => state.current.links.findIndex((_, i) => !state.current.writes[i]);
+/** 之前各组里这个二维码 / 这张卡（芯片序号）写在哪：返回“第 3 组第 5 张”，没有返回空 */
+function findDone(match) {
+  for (let g = 0; g < state.groups.length; g++) {
+    const index = state.groups[g].items.findIndex(match);
+    if (index >= 0) return `第 ${g + 1} 组第 ${index + 1} 张`;
+  }
+  return "";
+}
+
+function beep(ok) {
+  try { navigator.vibrate && navigator.vibrate(ok ? 60 : [90, 60, 90]) } catch {}
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)(), osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.frequency.value = ok ? 880 : 280; gain.gain.value = .08;
+    osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + (ok ? .07 : .3));
+  } catch {}
+}
+function showNotice(text) { const n = $("notice"); n.hidden = !text; n.textContent = text || "" }
+function ask({ title, text, input, okText = "确定", altText = "" }) {
+  return new Promise(resolve => {
+    $("askTitle").textContent = title; $("askText").textContent = text || "";
+    $("askInput").hidden = input === undefined; $("askInput").value = input || ""; $("askInput").placeholder = "";
+    $("askOk").textContent = okText; $("askAlt").hidden = !altText; $("askAlt").textContent = altText;
+    const d = $("askDialog");
+    const done = value => { d.close(); $("askOk").onclick = $("askCancel").onclick = $("askAlt").onclick = null; resolve(value) };
+    $("askOk").onclick = () => done(input !== undefined ? $("askInput").value.trim() : true);
+    $("askAlt").onclick = () => done("alt");
+    $("askCancel").onclick = () => done(null);
+    d.showModal();
+    if (input !== undefined) setTimeout(() => $("askInput").focus(), 50);
+  });
+}
+function flashStage(kind) {
+  const s = $("stage"); s.classList.remove("ok", "warn", "bad"); s.classList.add(kind);
+  clearTimeout(flashStage.t); flashStage.t = setTimeout(() => s.classList.remove(kind), 1500);
+}
+function setHint(text) { $("hint").textContent = text }
+
+// ---------- 扫二维码 ----------
+function onQr(link) {
+  if (!state.session || state.phase !== "qr") return;
+  const t = Date.now();
+  if (link === lastQr && t - lastQrAt < 1500) { lastQrAt = t; return }
+  lastQr = link; lastQrAt = t;
+  addLink(link);
+}
+/** 记下一张的二维码链接；格式不对、本组重复、之前写过的都不收 */
+function addLink(link) {
+  const c = state.current;
+  if (!codeOf(link)) { flashStage("warn"); beep(false); setHint("这不是卡片的绑定链接：" + String(link).slice(0, 40)); return false }
+  const index = c.links.indexOf(link);
+  if (index >= 0) { flashStage("warn"); setHint(`这张二维码是本组第 ${index + 1} 张，刚扫过，请换下一张`); return false }
+  const before = findDone(item => item.link === link);
+  if (before) { flashStage("warn"); beep(false); setHint(`这张二维码之前已写过（${before}），没有记录`); return false }
+  c.links.push(link); save(); beep(true);
+  if (c.links.length >= groupTarget()) toWrite();
+  else render();
+  return true;
+}
+async function typeLink() {
+  const value = await ask({ title: "手动输入这张的链接", text: "二维码扫不出来时，粘贴完整链接或编码（xxxxxxxx-xxxx-…）", input: "" });
+  if (!value) return;
+  const code = (value.match(UUID_ANY) || [""])[0].toLowerCase();
+  if (!code) { await ask({ title: "没找到编码", text: "输入里没有 xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx 格式的编码" }); return }
+  lastQr = ""; addLink(PREFIX + code);
+}
+function toWrite() {
+  stopCamera(); state.phase = "write"; save(); render();
+  if (!reader) startNfc();
+}
+function backToQr() { state.phase = "qr"; save(); render(); startCamera() }
+async function editGroupSize() {
+  const c = state.current;
+  const value = await ask({ title: "改这一组的张数", text: `这一组一共几张？（已扫 ${c.links.length} 张二维码）`, input: String(groupTarget()) });
+  if (value === null) return;
+  const size = Math.floor(Number(value));
+  if (!size || size < 1 || size < c.links.length) { await ask({ title: "张数不对", text: `请填一个不少于已扫张数（${c.links.length}）的整数` }); return }
+  c.size = size; save();
+  if (c.links.length >= size) toWrite(); else render();
+}
+
+// ---------- 写 NFC ----------
+async function startNfc() {
+  if (!("NDEFReader" in window)) { showNotice("这个浏览器不能写 NFC。请用安卓手机的 Chrome 打开。"); return }
+  if (reader) { showNotice(""); render(); return }
+  try {
+    reader = new NDEFReader(); await reader.scan();
+    reader.onreading = onTag;
+    reader.onreadingerror = () => { if (state.phase === "write") { flashStage("bad"); setHint("读卡失败，请贴稳一点再试") } };
+    showNotice(""); render();
+    try { wake = await navigator.wakeLock?.request("screen") } catch {}
+  } catch (error) {
+    reader = null;
+    showNotice(`无法打开 NFC：${error.message || error}。请确认手机 NFC 已打开，并允许本网页使用 NFC。`);
+    render();
+  }
+}
+function tagContent(event) {
+  let text = "";
+  for (const record of event.message.records) {
+    try {
+      const value = new TextDecoder(record.encoding || "utf-8").decode(record.data);
+      if (value.includes("://") || !text) text = value.trim();
+    } catch {}
+  }
+  return text;
+}
+// 贴上一张卡：确认是本组还没写过的卡，就把下一个位置的链接写进去。
+// 防写错：同一张卡（芯片序号）只写一次；刚写好的卡没拿开再被读到时不重复写。
+async function onTag(event) {
+  if (!state.session || busy) return;
+  const serial = event.serialNumber || "", old = tagContent(event);
+  if (state.phase !== "write") {
+    if (serial && serial === lastSerial) return;
+    flashStage("warn"); setHint("现在是扫二维码阶段，这张卡没有写"); return;
+  }
+  const c = state.current, index = nextIndex();
+  if (index < 0) return;
+  if (serial) {
+    if (serial === lastSerial) return;
+    const mine = c.writes.findIndex(w => w && w.serial === serial);
+    if (mine >= 0) { flashStage("warn"); beep(false); setHint(`这张是本组第 ${mine + 1} 张，已经写过了，请换第 ${index + 1} 张`); return }
+    const before = findDone(item => item.serial === serial);
+    if (before) { flashStage("warn"); beep(false); setHint(`这张卡之前已写过（${before}），没有写`); return }
+  } else if (!forceNext && index > 0 && c.writes[index - 1]?.link === old) {
+    // 读不到芯片序号时，只能看内容：和上一张刚写的一样，多半还是上一张
+    suspect = true; flashStage("warn"); beep(false); render();
+    setHint("这张卡里已经是上一张的链接，可能还是上一张。确定是新的一张，点“这是新的一张”后再贴");
+    return;
+  }
+  forceNext = false; suspect = false;
+  const link = c.links[index];
+  busy = true; setHint(`正在写第 ${index + 1} 张，别移开…`);
+  const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 6000);
+  try {
+    await reader.write({ records: [{ recordType: "url", data: link }] }, { overwrite: true, signal: abort.signal });
+    c.writes[index] = { serial, old, link, time: now() };
+    lastSerial = serial; save(); beep(true); flashStage("ok");
+    if (nextIndex() < 0) finishGroup(); else render();
+  } catch (error) {
+    beep(false); flashStage("bad"); render();
+    const reason = error.name === "AbortError" ? "超时" : (error.message || error.name || error);
+    setHint(`第 ${index + 1} 张没写上（${reason}）。请拿开，再贴一次`);
+  } finally {
+    clearTimeout(timer); busy = false;
+  }
+}
+function skipCard() {
+  const index = nextIndex(); if (index < 0) return;
+  state.current.writes[index] = { skipped: true, link: state.current.links[index], time: now() };
+  save(); if (nextIndex() < 0) finishGroup(); else render();
+}
+async function rewriteLast() {
+  const c = state.current;
+  let last = -1; c.writes.forEach((w, i) => { if (w) last = i });
+  if (last < 0) return;
+  if (!(await ask({ title: `重写第 ${last + 1} 张`, text: "撤销这一张的记录，下一次贴卡会重新写第 " + (last + 1) + " 张。刚才写错的那张卡之后也能重新写。" }))) return;
+  c.writes[last] = undefined; c.writes.length = last; lastSerial = ""; save(); render();
+}
+async function rescanQr() {
+  const c = state.current;
+  if (c.writes.some(Boolean) && !(await ask({ title: "重扫这组二维码", text: "这一组已经写了几张，重扫会清掉这组的写入记录（卡里已写的内容不变）。继续？" }))) return;
+  state.current = { links: [], writes: [], size: c.size }; lastSerial = ""; suspect = forceNext = false; save(); backToQr();
+}
+function finishGroup() {
+  const c = state.current;
+  const items = c.links.map((link, i) => ({ link, ...c.writes[i] }));
+  state.groups.push({ items, time: now() });
+  state.current = { links: [], writes: [] }; suspect = forceNext = false;
+  save(); beep(true); flashStage("ok");
+  backToQr();
+  setHint(`上一组写好了（${items.filter(item => !item.skipped).length} 张）。拿开最后一张，开始扫下一组二维码`);
+}
+
+// ---------- 相机 ----------
+async function loadJsQr() {
+  if (window.jsQR) return true;
+  return new Promise(resolve => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js";
+    s.onload = () => resolve(true); s.onerror = () => resolve(false);
+    document.head.appendChild(s);
+  });
+}
+async function startCamera() {
+  if (stream) return;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    const video = $("video"); video.srcObject = stream; video.hidden = false; $("camtools").hidden = false; await video.play();
+    if ("BarcodeDetector" in window) { try { detector = new BarcodeDetector({ formats: ["qr_code"] }) } catch { detector = null } }
+    if (!detector && !(await loadJsQr())) { showNotice("这个浏览器无法识别二维码，请用安卓手机的 Chrome。"); return }
+    scanning = true; lastQr = ""; loop();
+  } catch (error) {
+    stream = null; $("camtools").hidden = false;
+    showNotice(`无法打开相机：${error.message || error}。请允许本网页使用相机后点“重开相机”。`);
+  }
+}
+const canvas = document.createElement("canvas"), ctx2d = canvas.getContext("2d", { willReadFrequently: true });
+async function loop() {
+  if (!scanning) return;
+  const video = $("video");
+  try {
+    if (video.readyState >= 2) {
+      if (detector) {
+        const codes = await detector.detect(video);
+        if (codes[0]?.rawValue) onQr(codes[0].rawValue.trim());
+      } else if (window.jsQR) {
+        canvas.width = video.videoWidth; canvas.height = video.videoHeight; ctx2d.drawImage(video, 0, 0);
+        const img = ctx2d.getImageData(0, 0, canvas.width, canvas.height), found = jsQR(img.data, img.width, img.height);
+        if (found?.data) onQr(found.data.trim());
+      }
+    }
+  } catch {}
+  if (scanning) setTimeout(loop, 120);
+}
+function stopCamera() {
+  scanning = false;
+  if (stream) { for (const track of stream.getTracks()) track.stop(); stream = null }
+  const video = $("video"); video.srcObject = null; video.hidden = true; $("camtools").hidden = true; torchOn = false;
+}
+async function toggleTorch() {
+  const track = stream?.getVideoTracks()[0]; if (!track) return;
+  try { torchOn = !torchOn; await track.applyConstraints({ advanced: [{ torch: torchOn }] }) }
+  catch { showNotice("这台手机不支持网页打开手电筒") }
+}
+
+// ---------- 导出 ----------
+// 一份重写记录：每行一张卡，按写入顺序；含卡里原来的错误内容，方便事后核对。
+async function exportFiles() {
+  const items = state.groups.flatMap(group => group.items);
+  if (!items.length) { await ask({ title: "还没有可导出的", text: "还没有写好的组" }); return }
+  const s = state.session, name = s.label.replace(/[\\/:*?"<>|]/g, "-");
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "").replace(/^(\d{8})/, "$1-");
+  const cell = value => /[",\n]/.test(String(value)) ? `"${String(value).replace(/"/g, '""')}"` : String(value);
+  const rows = state.groups.flatMap((group, g) => group.items.map(item =>
+    [g + 1, item.link, item.skipped ? "" : item.old, item.skipped ? "" : item.serial, item.skipped ? "跳过未写" : "已写入", item.time]));
+  const head = "﻿序号,组,写入链接,原NFC内容,芯片序号,结果,时间,平台,语言,载体\r\n";
+  const body = rows.map((row, i) => [i + 1, ...row, s.platform, s.language, s.carrier].map(cell).join(",")).join("\r\n");
+  const file = new File([head + body + "\r\n"], `重写NFC_${name}_${written()}张_${stamp}.csv`, { type: "text/csv" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: `${name} 重写记录` }); markExported(); return }
+  } catch (error) { if (error.name === "AbortError") return }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.appendChild(a); a.click(); await new Promise(r => setTimeout(r, 400)); URL.revokeObjectURL(a.href); a.remove();
+  markExported();
+}
+function markExported() { state.exportedCount = written(); save(); render() }
+
+// ---------- 界面 ----------
+function render() {
+  const has = Boolean(state.session);
+  $("setup").hidden = has; $("reset").hidden = !has; $("stage").hidden = !has; $("footer").hidden = !has;
+  if (!has) { $("heading").textContent = "NFC 批量重写"; $("subheading").textContent = ""; $("progressText").innerHTML = ""; return }
+  const s = state.session, c = state.current, writing = state.phase === "write";
+  $("heading").textContent = s.label;
+  $("subheading").textContent = `重写 NFC · 默认 ${s.groupSize} 张一组`;
+  $("progressText").innerHTML = `已写 <b>${written()}</b> 张`;
+  $("phase").textContent = writing ? "写 NFC" : "扫二维码"; $("phase").className = "phase" + (writing ? " write" : "");
+  $("startNfc").hidden = !writing || Boolean(reader);
+  // 进度点：紫=已扫二维码，绿=已写，橙=跳过，框=下一张
+  const total = writing ? c.links.length : Math.max(groupTarget(), c.links.length), next = nextIndex();
+  $("dots").style.setProperty("--cols", Math.min(total, 10));
+  $("dots").innerHTML = Array.from({ length: total }, (_, i) => {
+    const w = c.writes[i], cls = w ? (w.skipped ? "s" : "w") : c.links[i] ? "q" : "";
+    return `<span class="${cls}${writing && i === next ? " cur" : ""}">${i + 1}</span>`;
+  }).join("");
+  const chip = $("groupChip"); chip.hidden = writing; chip.textContent = `本组 ${groupTarget()} 张 · 改`;
+  const actions = $("stageActions"); actions.innerHTML = "";
+  const add = (text, fn, cls) => { const b = document.createElement("button"); b.textContent = text; if (cls) b.className = cls; b.onclick = fn; actions.appendChild(b) };
+  if (writing) {
+    $("title").textContent = !reader ? "点下方按钮打开 NFC" : `贴第 ${next + 1} / ${c.links.length} 张`;
+    setHint(reader ? `将写入 ${shortLink(c.links[next])}。按刚才扫二维码的顺序贴卡，写好会响一声` : "");
+    if (reader) add("这张写不进，跳过", skipCard);
+    if (c.writes.some(Boolean)) add("重写上一张", rewriteLast);
+    if (suspect && !forceNext) add("这是新的一张", () => { forceNext = true; render(); setHint("好的，下一次贴卡会直接写入") });
+    add("重扫这组二维码", rescanQr, "danger");
+  } else {
+    $("title").textContent = `扫二维码 ${c.links.length + 1} / ${groupTarget()}`;
+    setHint("从这一组第一张开始，按顺序对准相机");
+    add("手动输入链接", typeLink);
+    if (c.links.length) {
+      add("撤销上一张", () => { c.links.pop(); lastQr = ""; save(); render() });
+      add(`只有 ${c.links.length} 张，开始写`, toWrite, "primary");
+    }
+  }
+  // 已写好
+  $("doneCard").hidden = !state.groups.length;
+  let n = state.groups.reduce((sum, group) => sum + group.items.length, 0);
+  $("doneList").innerHTML = [...state.groups].reverse().slice(0, 30).map((group, r) => {
+    const end = n, start = n - group.items.length + 1; n = start - 1;
+    const list = group.items.map(item =>
+      `<li>${shortLink(item.link)}${item.skipped ? " <em>跳过未写</em>" : ` <small>原 ${shortLink(item.old)}</small>`}</li>`).join("");
+    return `<div class="done-group"><div class="done-head"><b>第 ${state.groups.length - r} 组 · 第 ${start}–${end} 张</b><span>${group.time.slice(-8)}</span></div><ol class="codes" start="${start}">${list}</ol></div>`;
+  }).join("");
+  $("undo").disabled = !state.groups.length;
+  $("export").textContent = written() > state.exportedCount ? `导出记录（未导 ${written() - state.exportedCount}）` : "导出记录";
+}
+
+function renderPick() {
+  const chips = (id, options, key) => {
+    $(id).innerHTML = options.map(option => `<button type="button" class="${pick[key] === option ? "on" : ""}" data-v="${option}">${option}</button>`).join("");
+    $(id).querySelectorAll("button").forEach(button => button.onclick = () => { pick[key] = button.dataset.v; renderPick() });
+  };
+  chips("pickPlatform", PLATFORMS, "platform"); chips("pickLanguage", LANGUAGES, "language"); chips("pickCarrier", CARRIERS, "carrier");
+  $("picked").innerHTML = `本次：<b>${carrierLabel(pick.platform, pick.language, pick.carrier)}</b>`;
+}
+$("begin").onclick = async () => {
+  const groupSize = Math.max(1, Math.floor(Number($("groupSize").value) || 10));
+  state = { ...fresh(), session: { label: carrierLabel(pick.platform, pick.language, pick.carrier), platform: pick.platform, language: pick.language, carrier: pick.carrier, groupSize, startedAt: now() } };
+  save(); render();
+  // 浏览器要求点按钮时申请 NFC 权限，所以开始时先打开 NFC，再打开相机
+  await startNfc(); startCamera();
+};
+$("groupChip").onclick = editGroupSize;
+$("startNfc").onclick = startNfc;
+$("torch").onclick = toggleTorch;
+$("restartCam").onclick = () => { stopCamera(); startCamera() };
+$("undo").onclick = async () => {
+  const last = state.groups.at(-1); if (!last) return;
+  if (!(await ask({ title: "撤销上一组记录", text: `删掉最后一组 ${last.items.length} 张的记录？卡里已写的内容不会变，撤销后这些卡和二维码可以重新扫、重新写。` }))) return;
+  state.groups.pop(); lastSerial = "";
+  if (state.exportedCount > written()) state.exportedCount = written();
+  save(); render();
+};
+$("export").onclick = () => exportFiles();
+async function leaveSession(title) {
+  const unexported = written() - state.exportedCount, busyGroup = state.current.links.length > 0;
+  if (unexported > 0 || busyGroup) {
+    const text = `${unexported > 0 ? `有 ${unexported} 张的记录还没导出。` : ""}${busyGroup ? "当前这组还没写完。" : ""}要怎么处理？`;
+    const choice = await ask({ title, text, okText: "先导出", altText: "不要了，直接清空" });
+    if (choice === null) return false;
+    if (choice === true) { await exportFiles(); if (written() > state.exportedCount) return false }
+    else if (!(await ask({ title: "再次确认", text: "清空后记录无法恢复（卡里已写的内容不变），确定吗？", okText: "确定清空" }))) return false;
+  } else if (!(await ask({ title, text: "清空当前内容，开始新的载体？" }))) return false;
+  stopCamera(); state = fresh(); lastSerial = ""; save(); render(); return true;
+}
+$("finish").onclick = () => leaveSession("换一种载体");
+$("reset").onclick = () => leaveSession("清空当前内容");
+window.addEventListener("beforeunload", event => {
+  if (state.session && (written() > state.exportedCount || state.current.links.length)) { event.preventDefault(); event.returnValue = "" }
+});
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState === "visible" && (!wake || wake.released) && reader) { try { wake = await navigator.wakeLock?.request("screen") } catch {} }
+});
+// 刷新后恢复：扫二维码阶段重新打开相机；NFC 需要点一下按钮重新打开（浏览器要求）
+renderPick(); render();
+if (state.session && state.phase === "qr") startCamera();
+</script>
+</body>
+</html>
